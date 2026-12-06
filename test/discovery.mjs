@@ -52,6 +52,28 @@ test('announce', (t) =>
   }))))
 )
 
+test('announce yields the peers a node holds once it stored ours', (t) =>
+  withDHT((a) => withRelay(a, (withDHT) => withMatrix({ custodial: [true, false] }, (options) => withDHT(options, async (b) => {
+    t.comment(`custodial = ${options.custodial}`)
+
+    const topic = Buffer.alloc(32, `commit-${options.custodial}`)
+    const results = []
+
+    // hyperdht >= 6.36 forwards each announce reply as a result. Those carry
+    // no token, which the relay has to get across the wire.
+    for await (const result of b.announce(topic, b.defaultKeyPair)) {
+      results.push(result)
+    }
+
+    t.ok(results.length > 0, 'announce replies reach the relayed node')
+
+    for (const result of results) {
+      t.is(result.token, null, 'a commit reply has no token')
+      t.alike(result.peers, [{ publicKey: b.defaultKeyPair.publicKey, relayAddresses: [] }])
+    }
+  }))))
+)
+
 test('unannounce', (t) =>
   withDHT((a) => withRelay(a, (withDHT) => withMatrix({ custodial: [true, false] }, (options) => withDHT(options, async (b) => {
     t.comment(`custodial = ${options.custodial}`)
