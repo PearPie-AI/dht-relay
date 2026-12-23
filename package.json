@@ -1,6 +1,6 @@
 {
   "name": "@pearpie/dht-relay",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Reach the Hyperswarm DHT over WebSocket or TCP when UDP is blocked. Maintained fork of @hyperswarm/dht-relay",
   "main": "./index.js",
   "bin": {
@@ -8,6 +8,7 @@
   },
   "exports": {
     ".": "./index.js",
+    "./gateway": "./lib/gateway.js",
     "./tcp": "./tcp.js",
     "./ws": "./ws.js"
   },

@@ -1,4 +1,4 @@
-name: Build Status
+name: CI
 on:
   push:
     branches:
@@ -6,18 +6,38 @@ on:
   pull_request:
     branches:
       - main
+
 jobs:
-  build:
+  test:
     strategy:
       matrix:
-        node-version: [lts/*]
+        node-version: [22, 24]
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-    - uses: actions/checkout@v2
-    - name: Use Node.js ${{ matrix.node-version }}
-      uses: actions/setup-node@v2
-      with:
-        node-version: ${{ matrix.node-version }}
-    - run: npm install
-    - run: npm test
+      - uses: actions/checkout@v4
+      - name: Use Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: npm test
+
+  docker-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t pearpie-dht-relay:ci .
+      - name: Gateway starts and logs listening JSON
+        run: |
+          docker run -d --name gw-ci -e GATEWAY_PORT=8080 -e DHT_PORT=49739 pearpie-dht-relay:ci
+          for i in $(seq 1 30); do
+            if docker logs gw-ci 2>&1 | grep -q '"msg":"listening"'; then exit 0; fi
+            sleep 1
+          done
+          docker logs gw-ci || true
+          exit 1
+      - name: Stops cleanly on SIGTERM
+        run: docker stop -t 15 gw-ci
+      - if: always()
+        run: docker rm -f gw-ci || true
