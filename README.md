@@ -55,14 +55,36 @@ With `custodial: false` the key never leaves the device. Handshakes and announce
 ## Run your own relay
 
 ```sh
-npx github:PearPie-AI/dht-relay --port 443 --cert fullchain.pem --key privkey.pem
+npx github:PearPie-AI/dht-relay --port 443 --host 0.0.0.0 --dht-port 49739 --cert fullchain.pem --key privkey.pem
 ```
 
-- The relay needs outbound UDP and a TCP port its clients can reach. Port 443 passes most firewalls.
-- Clients on locked-down networks and browsers need `wss://`. Pass `--cert` and `--key`, or run the relay behind a reverse proxy that ends TLS and add `--behind-proxy`.
-- A stream that does not send the relay handshake within 10 seconds is closed, and so is a client that stops answering pings. Limit connections per address at your proxy or firewall.
+Or with Docker (e.g. behind Caddy/nginx terminating TLS on `127.0.0.1:8080`):
 
-When you embed `relay()` in your own server, `relay(dht, stream, { handshakeTimeout })` sets the first limit in milliseconds.
+```sh
+docker build -t pearpie-dht-relay .
+docker run -d --name dht-relay --restart unless-stopped \
+  --network host \
+  -e GATEWAY_PORT=8080 -e DHT_PORT=49739 -e MAX_CLIENTS=200 \
+  pearpie-dht-relay
+```
+
+Flags (also configurable via environment variables):
+
+| Flag | Env | Default | Purpose |
+|---|---|---|---|
+| `--port <n>` | `GATEWAY_PORT` | `49443` | WebSocket listen port |
+| `--host <addr>` | `GATEWAY_HOST` | `127.0.0.1` | WebSocket bind address |
+| `--dht-port <n>` | `DHT_PORT` | random | Fixed UDP port for the relay's DHT node |
+| `--max-clients <n>` | `MAX_CLIENTS` | `200` | Client cap; excess connections close with `1013` |
+| `--max-payload <bytes>` | `MAX_PAYLOAD` | `16842752` (16 MiB + 64 KiB) | Max WS frame size; larger messages close with `1009` |
+| `--cert <path>` / `--key <path>` | `TLS_CERT` / `TLS_KEY` | — | Optional TLS cert/key (omit behind a reverse proxy) |
+
+- The relay needs outbound UDP and a TCP port its clients can reach. Port 443 passes most firewalls.
+- Logs are structured JSON lines on stdout (`listening`, `Gateway stats`, `client cap reached, rejecting`) and **never log client IP addresses or ports**.
+- WebSocket pings run every 30 seconds to keep idle flows alive through strict firewalls; a stream that does not send the relay handshake within 10 seconds is closed, and so is a client that stops answering pings.
+- Non-WebSocket HTTP requests receive `426 Upgrade Required`.
+
+When you embed `relay()` in your own server, `relay(dht, stream, { handshakeTimeout })` sets the handshake limit in milliseconds, or import `startGateway` from `@pearpie/dht-relay/gateway`.
 
 ## Changes since 0.4.3
 
