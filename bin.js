@@ -6,9 +6,26 @@ const goodbye = require('graceful-goodbye')
 
 const { MAX_PAYLOAD, startGateway } = require('./lib/gateway.js')
 
+const USAGE = `dht-relay: WebSocket relay for the Hyperswarm DHT (privacy-safe JSON logs, no client IPs).
+
+  --port <n>          WebSocket listen port (env: GATEWAY_PORT, default: 49443)
+  --host <addr>       WebSocket bind address (env: GATEWAY_HOST, default: 127.0.0.1)
+  --dht-port <n>      Fixed UDP port for the relay's DHT node (env: DHT_PORT, default: random)
+  --max-clients <n>   Maximum concurrent WebSocket clients (env: MAX_CLIENTS, default: 200)
+  --max-payload <n>   Maximum WebSocket frame size in bytes (env: MAX_PAYLOAD, default: ${MAX_PAYLOAD})
+  --cert <path>       TLS certificate file (env: TLS_CERT, omit behind a reverse proxy)
+  --key <path>        TLS private key file (env: TLS_KEY)
+  -h, --help          Show this message
+`
+
+if (process.argv.includes('--help') || process.argv.includes('-h')) {
+  process.stdout.write(USAGE)
+  process.exit(0)
+}
+
 const port = intArg('port', 'GATEWAY_PORT', 49443)
 const host = strArg('host', 'GATEWAY_HOST', '127.0.0.1')
-const dhtPort = optIntArg('dht-port', 'DHT_PORT')
+const dhtPort = intArg('dht-port', 'DHT_PORT', undefined)
 const maxClients = intArg('max-clients', 'MAX_CLIENTS', 200)
 const maxPayload = intArg('max-payload', 'MAX_PAYLOAD', MAX_PAYLOAD)
 const certPath = strArg('cert', 'TLS_CERT', null)
@@ -44,15 +61,6 @@ function strArg (name, envName, fallback) {
 function intArg (name, envName, fallback) {
   const raw = strArg(name, envName, null)
   if (raw === null) return fallback
-  if (!/^\d+$/.test(raw)) {
-    throw new Error(`Invalid whole number for --${name} / ${envName}: ${raw}`)
-  }
-  return Number(raw)
-}
-
-function optIntArg (name, envName) {
-  const raw = strArg(name, envName, null)
-  if (raw === null) return undefined
   if (!/^\d+$/.test(raw)) {
     throw new Error(`Invalid whole number for --${name} / ${envName}: ${raw}`)
   }
